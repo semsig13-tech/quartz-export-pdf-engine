@@ -42,21 +42,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE=""
-          if [ -f fonts/Шрифты.zip ]; then
-            ARCHIVE="fonts/Шрифты.zip"
-          elif [ -f Шрифты.zip ]; then
+          if [ -d Fonts ]; then
+            find Fonts -type f \( -iname '*.otf' -o -iname '*.ttf' \) -exec cp {} public/fonts/ \;
+          elif [ -f fonts/Шрифты.zip ] || [ -f Шрифты.zip ]; then
             ARCHIVE="Шрифты.zip"
-          fi
-          if [ -n "$ARCHIVE" ]; then
+            [ ! -f fonts/Шрифты.zip ] || ARCHIVE="fonts/Шрифты.zip"
             unzip -oq "$ARCHIVE" -d .font-extract
             find .font-extract -type f \( -iname '*.otf' -o -iname '*.ttf' \) -exec cp {} public/fonts/ \;
-            (cd public/fonts && find . -maxdepth 1 -type f \( -iname '*.otf' -o -iname '*.ttf' \) -printf '%f\n' | sort | jq -R -s '{fonts: split("\n") | map(select(length > 0))}' > manifest.json)
-            test "$(jq '.fonts | length' public/fonts/manifest.json)" -gt 0
           else
-            echo "::warning::Add Шрифты.zip to the repository root or fonts/ folder."
-            printf '{"fonts":[]}\n' > public/fonts/manifest.json
+            echo "::warning::No Fonts directory or Шрифты.zip archive found."
           fi
+          (cd public/fonts && find . -maxdepth 1 -type f \( -iname '*.otf' -o -iname '*.ttf' \) -printf '%f\n' | sort | jq -R -s '{fonts: split("\n") | map(select(length > 0))}' > manifest.json)
+          test "$(jq '.fonts | length' public/fonts/manifest.json)" -gt 0
+          echo "Installed $(jq '.fonts | length' public/fonts/manifest.json) font files."
       - name: Copy bridge and verify runtime
         run: |
           set -euo pipefail

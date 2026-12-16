@@ -42,12 +42,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          ARCHIVE=""
           if [ -f fonts/Шрифты.zip ]; then
-            unzip -oq fonts/Шрифты.zip -d .font-extract
+            ARCHIVE="fonts/Шрифты.zip"
+          elif [ -f Шрифты.zip ]; then
+            ARCHIVE="Шрифты.zip"
+          fi
+          if [ -n "$ARCHIVE" ]; then
+            unzip -oq "$ARCHIVE" -d .font-extract
             find .font-extract -type f \( -iname '*.otf' -o -iname '*.ttf' \) -exec cp {} public/fonts/ \;
             (cd public/fonts && find . -maxdepth 1 -type f \( -iname '*.otf' -o -iname '*.ttf' \) -printf '%f\n' | sort | jq -R -s '{fonts: split("\n") | map(select(length > 0))}' > manifest.json)
+            test "$(jq '.fonts | length' public/fonts/manifest.json)" -gt 0
           else
-            echo "::warning::Add fonts/Шрифты.zip to publish Plumb and PT Sans fonts."
+            echo "::warning::Add Шрифты.zip to the repository root or fonts/ folder."
             printf '{"fonts":[]}\n' > public/fonts/manifest.json
           fi
       - name: Copy bridge and verify runtime

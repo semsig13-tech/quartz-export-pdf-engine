@@ -1,0 +1,78 @@
+name: Build and deploy PDF engine
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pdf-engine-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare LibreOffice WASM runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="v0.2.0"
+          BASE="https://github.com/eze-paz/libreoffice-wasm/releases/download/$VERSION"
+          mkdir -p public/bin public/fonts
+          for asset in soffice.js soffice.wasm soffice.data soffice.data.js.metadata; do
+            curl --fail --location --retry 3 "$BASE/$asset.gz" -o "public/bin/$asset.gz"
+            gzip -df "public/bin/$asset.gz"
+          done
+          for asset in engine.html coop.js libreoffice.js; do
+            curl --fail --location --retry 3 "https://raw.githubusercontent.com/eze-paz/libreoffice-wasm/$VERSION/$asset" -o "public/$asset"
+          done
+
+      - name: Install corporate fonts
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f fonts/Шрифты.zip ]; then
+            unzip -oq fonts/Шрифты.zip -d public/fonts
+          else
+            echo "::warning::fonts/Шрифты.zip is not committed yet; publishing without bundled corporate fonts."
+          fi
+          find public/fonts -type f \( -iname '*.otf' -o -iname '*.ttf' \) -print
+
+      - name: Copy bridge and verify runtime
+        run: |
+          set -euo pipefail
+          cp bridge.html bridge.js public/
+          test -s public/bridge.html
+          test -s public/bridge.js
+          test -s public/engine.html
+          test -s public/coop.js
+          test -s public/libreoffice.js
+          test -s public/bin/soffice.js
+          test -s public/bin/soffice.wasm
+          test -s public/bin/soffice.data
+          test -s public/bin/soffice.data.js.metadata
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,6 +1,6 @@
 import { convert } from "./libreoffice.js";
 
-const send = (message, transfer = []) => parent.postMessage(message, location.origin);
+const send = (message, transfer = []) => parent.postMessage(message, location.origin, transfer);
 
 async function loadCorporateFonts() {
   const response = await fetch("./fonts/manifest.json", { cache: "force-cache" });

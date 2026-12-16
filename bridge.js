@@ -1,17 +1,32 @@
 import { convert } from "./libreoffice.js";
 
-const send = (message, transfer = []) => parent.postMessage(message, "*", transfer);
+const send = (message, transfer = []) => parent.postMessage(message, location.origin);
+
+async function loadCorporateFonts() {
+  const response = await fetch("./fonts/manifest.json", { cache: "force-cache" });
+  if (!response.ok) return [];
+  const manifest = await response.json();
+  const names = Array.isArray(manifest.fonts) ? manifest.fonts : [];
+  return Promise.all(names.map(async (name) => {
+    const fontResponse = await fetch("./fonts/" + encodeURIComponent(name), { cache: "force-cache" });
+    if (!fontResponse.ok) throw new Error("Не удалось загрузить шрифт " + name);
+    return { name, bytes: await fontResponse.arrayBuffer() };
+  }));
+}
 
 window.addEventListener("message", async (event) => {
-  if (event.source !== parent || !event.data || event.data.type !== "tdoc-pdf-convert") return;
+  if (event.source !== parent || event.origin !== location.origin ||
+      !event.data || event.data.type !== "tdoc-pdf-convert") return;
   const { id, name, bytes } = event.data;
   try {
     if (typeof WebAssembly.Suspending !== "function") {
       throw new Error("Для конвертации PDF нужен браузер Chromium 137 или новее с поддержкой WebAssembly JSPI.");
     }
+    const fonts = await loadCorporateFonts();
     const [result] = await convert([{ name, bytes }], "pdf", {
       version: "tdoc-1",
       timeoutMs: 10 * 60 * 1000,
+      fonts,
     });
     if (!result?.bytes) throw new Error("LibreOffice не вернул PDF-файл.");
     send({ type: "tdoc-pdf-result", id, name: result.name, bytes: result.bytes }, [result.bytes]);

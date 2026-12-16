@@ -20,7 +20,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
       - name: Prepare LibreOffice WASM runtime
         shell: bash
         run: |
@@ -35,18 +36,18 @@ jobs:
           for asset in engine.html coop.js libreoffice.js; do
             curl --fail --location --retry 3 "https://raw.githubusercontent.com/eze-paz/libreoffice-wasm/$VERSION/$asset" -o "public/$asset"
           done
-
       - name: Install corporate fonts
         shell: bash
         run: |
           set -euo pipefail
           if [ -f fonts/Шрифты.zip ]; then
-            unzip -oq fonts/Шрифты.zip -d public/fonts
+            unzip -oq fonts/Шрифты.zip -d .font-extract
+            find .font-extract -type f \( -iname '*.otf' -o -iname '*.ttf' \) -exec cp {} public/fonts/ \;
+            (cd public/fonts && find . -maxdepth 1 -type f \( -iname '*.otf' -o -iname '*.ttf' \) -printf '%f\n' | sort | jq -R -s '{fonts: split("\n") | map(select(length > 0))}' > manifest.json)
           else
-            echo "::warning::fonts/Шрифты.zip is not committed yet; publishing without bundled corporate fonts."
+            echo "::warning::Add fonts/Шрифты.zip to publish Plumb and PT Sans fonts."
+            printf '{"fonts":[]}\n' > public/fonts/manifest.json
           fi
-          find public/fonts -type f \( -iname '*.otf' -o -iname '*.ttf' \) -print
-
       - name: Copy bridge and verify runtime
         run: |
           set -euo pipefail
@@ -60,12 +61,11 @@ jobs:
           test -s public/bin/soffice.wasm
           test -s public/bin/soffice.data
           test -s public/bin/soffice.data.js.metadata
-
+          test -s public/fonts/manifest.json
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: public
-
   deploy:
     needs: build
     environment:

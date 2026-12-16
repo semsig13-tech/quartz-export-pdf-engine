@@ -3,7 +3,11 @@ import { convert } from "./libreoffice.js";
 // The bridge is hosted on a different origin from TDOC. Restrict messages
 // to the embedding portal origin instead of incorrectly assuming same-origin.
 const parentOrigin = (() => {
-  try { return new URL(document.referrer).origin; } catch { return ""; }
+  try {
+    const value = new URLSearchParams(location.search).get("parentOrigin");
+    const origin = new URL(value || "").origin;
+    return origin === value && /^https?:$/.test(new URL(value).protocol) ? origin : "";
+  } catch { return ""; }
 })();
 const send = (message, transfer = []) => {
   if (parentOrigin) parent.postMessage(message, parentOrigin, transfer);

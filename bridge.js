@@ -1,6 +1,13 @@
 import { convert } from "./libreoffice.js";
 
-const send = (message, transfer = []) => parent.postMessage(message, location.origin, transfer);
+// The bridge is hosted on a different origin from TDOC. Restrict messages
+// to the embedding portal origin instead of incorrectly assuming same-origin.
+const parentOrigin = (() => {
+  try { return new URL(document.referrer).origin; } catch { return ""; }
+})();
+const send = (message, transfer = []) => {
+  if (parentOrigin) parent.postMessage(message, parentOrigin, transfer);
+};
 
 async function loadCorporateFonts() {
   const response = await fetch("./fonts/manifest.json", { cache: "force-cache" });
@@ -15,7 +22,7 @@ async function loadCorporateFonts() {
 }
 
 window.addEventListener("message", async (event) => {
-  if (event.source !== parent || event.origin !== location.origin ||
+  if (!parentOrigin || event.source !== parent || event.origin !== parentOrigin ||
       !event.data || event.data.type !== "tdoc-pdf-convert") return;
   const { id, name, bytes } = event.data;
   try {
